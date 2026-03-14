@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dynasty Trade Archive</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #18181f;
+    --border: #2a2a35;
+    --accent: #c8f04a;
+    --accent2: #4af0c8;
+    --text: #e8e8f0;
+    --muted: #6a6a80;
+    --trade-a: #c8f04a18;
+    --trade-b: #4af0c818;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.4;
+  }
+  header {
+    padding: 48px 40px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .header-left h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(48px, 8vw, 96px);
+    letter-spacing: 0.04em;
+    line-height: 0.9;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .header-left p {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-top: 8px;
+  }
+  .stat-bar {
+    display: flex;
+    gap: 32px;
+    padding: 20px 40px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-wrap: wrap;
+  }
+  .stat { display: flex; flex-direction: column; gap: 2px; }
+  .stat-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 32px;
+    letter-spacing: 0.04em;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .stat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .controls {
+    padding: 16px 40px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+  }
+  .filter-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  input[type="text"] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 8px 14px;
+    border-radius: 4px;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 240px;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  .btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 8px 18px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn:disabled { opacity: 0.3; cursor: default; pointer-events: none; }
+  .season-tab {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .season-tab:hover { border-color: var(--accent2); color: var(--accent2); }
+  .season-tab.active { border-color: var(--accent2); color: var(--accent2); background: var(--trade-b); }
+  main { padding: 32px 40px; }
+  .loader {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 80px 20px; gap: 20px;
+  }
+  .loader-dots { display: flex; gap: 8px; }
+  .loader-dot {
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  .loader-dot:nth-child(2) { animation-delay: 0.2s; background: var(--accent2); }
+  .loader-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes pulse {
+    0%,80%,100% { transform: scale(0.6); opacity: 0.4; }
+    40% { transform: scale(1); opacity: 1; }
+  }
+  .loader-text {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+  .loader-progress {
+    width: 280px; height: 2px;
+    background: var(--border);
+    border-radius: 2px; overflow: hidden;
+  }
+  .loader-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 2px;
+    transition: width 0.3s ease;
+    width: 0%;
+  }
+  .trades-grid { display: flex; flex-direction: column; gap: 14px; }
+  .trade-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    transition: border-color 0.2s, transform 0.15s;
+    animation: fadeIn 0.25s ease both;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .trade-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .trade-header {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+    gap: 12px; flex-wrap: wrap;
+  }
+  .trade-meta { display: flex; align-items: center; gap: 16px; }
+  .trade-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px; color: var(--muted);
+    letter-spacing: 0.04em; line-height: 1; min-width: 36px;
+  }
+  .trade-week {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .trade-date {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; color: var(--muted);
+  }
+  .trade-body {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .trade-side { padding: 14px 18px; }
+  .trade-side.side-a { background: var(--trade-a); }
+  .trade-side.side-b { background: var(--trade-b); }
+  .team-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 2px;
+  }
+  .trade-side.side-b .team-name { color: var(--accent2); }
+  .manager-name { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 10px; }
+  .assets-list { display: flex; flex-direction: column; gap: 4px; }
+  .asset-item {
+    display: flex; align-items: center;
+    gap: 7px; font-size: 12px; color: var(--text); line-height: 1.4;
+  }
+  .asset-dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: var(--accent); flex-shrink: 0;
+  }
+  .trade-side.side-b .asset-dot { background: var(--accent2); }
+  .asset-pos {
+    font-family: 'DM Mono', monospace; font-size: 9px;
+    letter-spacing: 0.1em; padding: 1px 5px; border-radius: 3px;
+    background: var(--surface2); color: var(--muted); flex-shrink: 0;
+  }
+  .asset-pick {
+    font-family: 'DM Mono', monospace; font-size: 11px;
+    color: var(--accent); background: var(--trade-a); padding: 2px 6px; border-radius: 3px;
+  }
+  .trade-side.side-b .asset-pick { color: var(--accent2); background: var(--trade-b); }
+  .trade-divider {
+    display: flex; align-items: center; justify-content: center;
+    padding: 0 12px; color: var(--muted);
+    font-family: 'Bebas Neue', sans-serif; font-size: 18px;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+  .empty-state {
+    text-align: center; padding: 80px 20px;
+    color: var(--muted); font-family: 'DM Mono', monospace;
+    font-size: 13px; letter-spacing: 0.08em;
+  }
+  .empty-state .big {
+    font-family: 'Bebas Neue', sans-serif; font-size: 64px;
+    letter-spacing: 0.04em; color: var(--border); display: block; margin-bottom: 8px;
+  }
+  .pagination {
+    display: flex; align-items: center; justify-content: center;
+    gap: 12px; margin-top: 28px; padding-top: 22px;
+    border-top: 1px solid var(--border);
+  }
+  .page-info {
+    font-family: 'DM Mono', monospace; font-size: 11px;
+    color: var(--muted); letter-spacing: 0.1em;
+  }
+  .error-msg {
+    background: #2a1018; border: 1px solid #c8314a;
+    color: #f07080; padding: 16px 20px; border-radius: 6px;
+    font-family: 'DM Mono', monospace; font-size: 12px; margin: 20px 0;
+  }
+  @media (max-width: 640px) {
+    header { padding: 28px 20px 20px; }
+    .stat-bar { padding: 16px 20px; gap: 20px; }
+    .controls { padding: 12px 20px; }
+    main { padding: 20px; }
+    .trade-body { grid-template-columns: 1fr; }
+    .trade-divider {
+      padding: 8px; border: none;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>TRADE<br>ARCHIVE</h1>
+    <p id="league-subtitle">Loading…</p>
+  </div>
+</header>
+
+<div class="stat-bar" id="stat-bar" style="display:none">
+  <div class="stat"><span class="stat-val" id="stat-total">—</span><span class="stat-label">Total Trades</span></div>
+  <div class="stat"><span class="stat-val" id="stat-players">—</span><span class="stat-label">Players Moved</span></div>
+  <div class="stat"><span class="stat-val" id="stat-picks">—</span><span class="stat-label">Picks Moved</span></div>
+  <div class="stat"><span class="stat-val" id="stat-seasons">—</span><span class="stat-label">Seasons</span></div>
+</div>
+
+<div class="controls" id="controls-bar" style="display:none">
+  <span class="filter-label">Season:</span>
+  <div style="display:flex;gap:8px;flex-wrap:wrap" id="season-tabs"></div>
+  <div style="flex:1"></div>
+  <span class="filter-label">Search:</span>
+  <input type="text" id="search-input" placeholder="Player, team, manager…">
+  <button class="btn" id="sort-btn" onclick="toggleSort()">↓ Newest</button>
+</div>
+
+<main id="main-content">
+  <div class="loader" id="initial-loader">
+    <div class="loader-dots">
+      <div class="loader-dot"></div>
+      <div class="loader-dot"></div>
+      <div class="loader-dot"></div>
+    </div>
+    <div class="loader-progress"><div class="loader-progress-bar" id="progress-bar"></div></div>
+    <p class="loader-text" id="loader-msg">Connecting to Sleeper…</p>
+  </div>
+</main>
+
+<script>
+const ROOT_LEAGUE_ID = '1319518148105355264';
+const API = 'https://api.sleeper.app/v1';
+const WEEKS = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18];
+
+const S = {
+  leagues: [],
+  seasonMap: {},
+  rosters: {},
+  users: {},
+  playerCache: {},
+  allTrades: [],
+  activeSeason: 'All',
+  sortDesc: true,
+  search: '',
+  page: 1,
+  perPage: 25,
+};
+
+async function get(path) {
+  const r = await fetch(API + path);
+  if (!r.ok) throw new Error(`${r.status} ${path}`);
+  return r.json();
+}
+
+function setProgress(pct, msg) {
+  const bar = document.getElementById('progress-bar');
+  const txt = document.getElementById('loader-msg');
+  if (bar) bar.style.width = pct + '%';
+  if (txt && msg) txt.textContent = msg;
+}
+
+async function init() {
+  try {
+    setProgress(5, 'Loading league chain…');
+    const chain = await buildLeagueChain(ROOT_LEAGUE_ID);
+    S.leagues = chain;
+    document.getElementById('league-subtitle').textContent = chain[0].name;
+
+    const total = chain.length;
+    for (let i = 0; i < chain.length; i++) {
+      const lg = chain[i];
+      const pct = 10 + Math.round((i / total) * 75);
+      setProgress(pct, `Fetching ${lg.season} season (${i+1}/${total})…`);
+      await loadSeason(lg);
+    }
+
+    S.allTrades = Object.values(S.seasonMap).flat();
+    S.allTrades.sort((a, b) => b.created - a.created);
+
+    setProgress(88, 'Resolving player names…');
+    await resolvePlayers();
+
+    setProgress(100, 'Done!');
+    setTimeout(renderApp, 200);
+  } catch(e) {
+    document.getElementById('main-content').innerHTML =
+      `<div class="error-msg">Failed to load: ${escHtml(e.message)}<br><br>Check your connection and reload the page.</div>`;
+  }
+}
+
+async function buildLeagueChain(startId) {
+  const chain = [];
+  let id = startId;
+  while (id && chain.length < 20) {
+    const lg = await get(`/league/${id}`);
+    chain.push(lg);
+    id = lg.previous_league_id || null;
+  }
+  return chain;
+}
+
+async function loadSeason(lg) {
+  const weekFetches = WEEKS.map(wk =>
+    get(`/league/${lg.league_id}/transactions/${wk}`)
+      .then(txns => (Array.isArray(txns) ? txns : [])
+        .filter(t => t.type === 'trade')
+        .map(t => ({ ...t, _week: wk, _season: lg.season, _leagueId: lg.league_id }))
+      )
+      .catch(() => [])
+  );
+  const [rosters, users, ...weekResults] = await Promise.all([
+    get(`/league/${lg.league_id}/rosters`).catch(() => []),
+    get(`/league/${lg.league_id}/users`).catch(() => []),
+    ...weekFetches,
+  ]);
+  S.rosters[lg.league_id] = rosters;
+  S.users[lg.league_id] = users;
+  S.seasonMap[lg.season] = weekResults.flat();
+}
+
+async function resolvePlayers() {
+  const needed = new Set();
+  S.allTrades.forEach(t => Object.keys(t.adds || {}).forEach(pid => needed.add(pid)));
+  if (!needed.size) return;
+  try {
+    const db = await get('/players/nfl');
+    needed.forEach(pid => {
+      if (db[pid]) {
+        S.playerCache[pid] = {
+          name: `${db[pid].first_name || ''} ${db[pid].last_name || ''}`.trim(),
+          pos: db[pid].position || '—',
+        };
+      }
+    });
+  } catch(e) { /* non-fatal */ }
+}
+
+function renderApp() {
+  document.getElementById('initial-loader').style.display = 'none';
+  document.getElementById('stat-bar').style.display = 'flex';
+  document.getElementById('controls-bar').style.display = 'flex';
+
+  const seasons = Object.keys(S.seasonMap)
+    .filter(s => S.seasonMap[s].length > 0)
+    .sort((a, b) => b - a);
+  S.activeSeason = seasons[0] || 'All';
+
+  renderSeasonTabs(seasons);
+  renderStats(seasons);
+  renderTrades();
+
+  document.getElementById('search-input').oninput = e => {
+    S.search = e.target.value.toLowerCase();
+    S.page = 1;
+    renderTrades();
+  };
+}
+
+function renderSeasonTabs(seasons) {
+  document.getElementById('season-tabs').innerHTML =
+    ['All', ...seasons].map(s =>
+      `<button class="season-tab ${s === S.activeSeason ? 'active' : ''}" onclick="setSeason('${s}')">${s}</button>`
+    ).join('');
+}
+
+function renderStats(seasons) {
+  let players = 0, picks = 0;
+  S.allTrades.forEach(t => {
+    players += Object.keys(t.adds || {}).length;
+    picks += (t.draft_picks || []).length;
+  });
+  document.getElementById('stat-total').textContent = S.allTrades.length;
+  document.getElementById('stat-players').textContent = players;
+  document.getElementById('stat-picks').textContent = picks;
+  document.getElementById('stat-seasons').textContent = seasons.length;
+}
+
+function renderTrades() {
+  const main = document.getElementById('main-content');
+  const trades = filteredTrades();
+  if (!trades.length) {
+    main.innerHTML = `<div class="empty-state"><span class="big">0</span>No trades found${S.search ? ` matching "${escHtml(S.search)}"` : ' for this season'}.</div>`;
+    return;
+  }
+  const start = (S.page - 1) * S.perPage;
+  const slice = trades.slice(start, start + S.perPage);
+  const totalPages = Math.ceil(trades.length / S.perPage);
+  const pagHtml = totalPages > 1 ? `
+    <div class="pagination">
+      <button class="btn" onclick="goPage(${S.page-1})" ${S.page<=1?'disabled':''}>← Prev</button>
+      <span class="page-info">Page ${S.page} / ${totalPages} &nbsp;·&nbsp; ${trades.length} trades</span>
+      <button class="btn" onclick="goPage(${S.page+1})" ${S.page>=totalPages?'disabled':''}>Next →</button>
+    </div>` : '';
+  main.innerHTML = `<div class="trades-grid">${slice.map((t,i) => tradeCardHtml(t, start+i+1)).join('')}</div>${pagHtml}`;
+}
+
+function filteredTrades() {
+  let trades = [...S.allTrades];
+  if (S.activeSeason !== 'All') {
+    trades = trades.filter(t => String(t._season) === String(S.activeSeason));
+  }
+  if (S.search) {
+    trades = trades.filter(t => {
+      const text = [
+        ...getParties(t).map(p => `${p.teamName} ${p.managerName}`),
+        ...Object.keys(t.adds || {}).map(pid => S.playerCache[pid]?.name || ''),
+        ...(t.draft_picks || []).map(formatPick),
+      ].join(' ').toLowerCase();
+      return text.includes(S.search);
+    });
+  }
+  trades.sort((a, b) => S.sortDesc ? b.created - a.created : a.created - b.created);
+  return trades;
+}
+
+function tradeCardHtml(trade, idx) {
+  const parties = getParties(trade);
+  if (parties.length < 2) return '';
+  const dateStr = trade.created
+    ? new Date(trade.created).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' })
+    : '—';
+  const weekLabel = trade._week === 0 ? 'Off-season' : `Week ${trade._week}`;
+  const sides = parties.slice(0, 2).map((party, si) => {
+    const cls = si === 0 ? 'side-a' : 'side-b';
+    const received = getReceived(trade, party.rosterId);
+    const assetsHtml = received.length
+      ? received.map(a => a.type === 'player'
+          ? `<div class="asset-item"><span class="asset-dot"></span><span class="asset-pos">${escHtml(a.pos)}</span>${escHtml(a.name)}</div>`
+          : `<div class="asset-item"><span class="asset-dot"></span><span class="asset-pick">${escHtml(a.label)}</span></div>`
+        ).join('')
+      : `<div class="asset-item" style="color:var(--muted);font-size:11px;font-family:'DM Mono',monospace">— nothing received —</div>`;
+    return `
+      <div class="trade-side ${cls}">
+        <div class="team-name">${escHtml(party.teamName)}</div>
+        <div class="manager-name">${escHtml(party.managerName)}</div>
+        <div class="assets-list">${assetsHtml}</div>
+      </div>`;
+  }).join('<div class="trade-divider">⇄</div>');
+  return `
+    <div class="trade-card">
+      <div class="trade-header">
+        <div class="trade-meta">
+          <span class="trade-num">#${String(idx).padStart(3,'0')}</span>
+          <span class="trade-week">${weekLabel} · ${trade._season}</span>
+        </div>
+        <span class="trade-date">${dateStr}</span>
+      </div>
+      <div class="trade-body">${sides}</div>
+    </div>`;
+}
+
+function getParties(trade) {
+  const rosters = S.rosters[trade._leagueId] || [];
+  const users = S.users[trade._leagueId] || [];
+  const userMap = {};
+  users.forEach(u => { userMap[u.user_id] = u; });
+  return (trade.roster_ids || []).map(rid => {
+    const roster = rosters.find(r => r.roster_id === rid);
+    if (!roster) return { rosterId: rid, teamName: `Team ${rid}`, managerName: `Roster ${rid}` };
+    const user = userMap[roster.owner_id] || {};
+    return {
+      rosterId: rid,
+      teamName: user.metadata?.team_name || user.display_name || `Team ${rid}`,
+      managerName: user.display_name || `Roster ${rid}`,
+    };
+  });
+}
+
+function getReceived(trade, rosterId) {
+  const assets = [];
+  Object.entries(trade.adds || {}).forEach(([pid, toRid]) => {
+    if (toRid === rosterId) {
+      const p = S.playerCache[pid];
+      assets.push({ type: 'player', name: p?.name || `Player ${pid}`, pos: p?.pos || '—' });
+    }
+  });
+  (trade.draft_picks || []).forEach(pick => {
+    if (pick.owner_id === rosterId) assets.push({ type: 'pick', label: formatPick(pick) });
+  });
+  return assets;
+}
+
+function formatPick(pick) {
+  const yr = pick.season ? `${pick.season} ` : '';
+  const rd = pick.round ? `Rd ${pick.round}` : 'Pick';
+  const slot = pick.slot ? ` (${pick.slot})` : '';
+  return `${yr}${rd}${slot}`.trim();
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function setSeason(s) {
+  S.activeSeason = s;
+  S.page = 1;
+  const seasons = Object.keys(S.seasonMap).filter(x => S.seasonMap[x].length > 0).sort((a,b)=>b-a);
+  renderSeasonTabs(seasons);
+  renderTrades();
+}
+
+function toggleSort() {
+  S.sortDesc = !S.sortDesc;
+  document.getElementById('sort-btn').textContent = S.sortDesc ? '↓ Newest' : '↑ Oldest';
+  S.page = 1;
+  renderTrades();
+}
+
+function goPage(p) {
+  const max = Math.ceil(filteredTrades().length / S.perPage);
+  S.page = Math.max(1, Math.min(p, max));
+  renderTrades();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+init();
+</script>
+</body>
+</html>
